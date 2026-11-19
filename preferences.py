@@ -136,6 +136,14 @@ class WreckfestToolboxAddonPreference(bpy.types.AddonPreferences):
         default=True
     )
 
+    use_customdata: bpy.props.BoolProperty(
+        name="Use old CustomData format",
+        description="Use old CustomData format for setting Custom Properties\n\n"
+                    "Enabling this makes properties formatting compatible with old "
+                    "Toolbox versions below 1.1.9 and\nbreaks compatibility with Wreckfest 2",
+        default=True
+    )
+
     def draw(self, context):
         layout = self.layout
 

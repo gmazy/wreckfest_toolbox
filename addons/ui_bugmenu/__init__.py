@@ -8,7 +8,7 @@
 bl_info = {  
     "name": "Bugmenu",  
     "author": "Mazay",  
-    "version": (0, 2, 1),  
+    "version": (0, 2, 2),  
     "blender": (2, 80, 0),  
     "location": "Topbar",  
     "description": "Adds Bugmenu to topbar.",  
@@ -27,8 +27,15 @@ import subprocess
 import bmesh
 import mathutils
 import bpy.utils.previews
-from bpy.props import StringProperty
+from bpy.props import BoolProperty, StringProperty
 
+
+class properties():
+    wf_custom_properties = ['col','vis','dyn','vol','otherway','crossstart','IsCollisionModel','Heading',
+    'Density','AmbientProbe','VisibleToRaycast','IsTestModel','IsWriteModel','IsOccluder',
+    'InVisual','InStageA','InStageB','InStageC','InCollision','IsSprite','Split','LightMapped',
+    'VertexColors','RaycastOpaque','RaycastTransparent','bakeVertexAO','TrackObjectsVersion',
+    'TriggerGroup','DynamicType','LodControl','AlphaFade']
 
 class BUGMENU_MT_menu(bpy.types.Menu):
     bl_label = "Bugmenu"
@@ -60,7 +67,9 @@ class BUGMENU_MT_menu(bpy.types.Menu):
             layout.separator()
             layout.menu("BUGMENU_MT_bmapcache", icon='FILE_CACHE')
         layout.separator() 
-        layout.operator("wm.call_menu", text="Set Custom Properties", icon='PRESET').name = "BUGMENU_MT_set_custom_properties"
+        customdata = bpy.context.preferences.addons["wreckfest_toolbox"].preferences.use_customdata
+        text = "Set CustomData" if customdata else "Set Custom Properties"  
+        layout.operator("wm.call_menu", text=text, icon='PRESET').name = "BUGMENU_MT_set_custom_properties"
 
 
 class BUGMENU_MT_bmapcache(bpy.types.Menu):
@@ -81,7 +90,8 @@ class BUGMENU_MT_special(bpy.types.Menu):
         layout.operator("bugmenu.repair_customdata", icon='LIBRARY_DATA_BROKEN')
         if (bpy.app.version>=(2,80)):
             #layout.separator()
-            layout.menu("BUGMENU_MT_experimental", icon='TOOL_SETTINGS')
+            layout.operator("bugmenu.update_customdata", icon='PRESET') 
+            #layout.menu("BUGMENU_MT_experimental", icon='TOOL_SETTINGS')
 
 class BUGMENU_MT_experimental(bpy.types.Menu):
     bl_label = "Experimental"
@@ -130,7 +140,7 @@ class BUGMENU_MT_set_material(bpy.types.Menu):
         layout.operator("bugmenu.setzerospec")
         
 class BUGMENU_MT_set_custom_properties(bpy.types.Menu):
-    bl_label = "Set CustomData:"
+    bl_label = "Set Custom Properties"
     def draw(self, context):
         layout = self.layout
         layout.scale_y = 1.2
@@ -139,7 +149,7 @@ class BUGMENU_MT_set_custom_properties(bpy.types.Menu):
         layout.label(text="Tracks / Objects:")
         layout.operator("object.set_customdata", text='col = true').value = 'col = true'
         layout.operator("object.set_customdata", text='vis = false').value = 'vis = false'
-        layout.operator("object.set_customdata", text='col = true|vis = false').value = 'col = true|vis = false'
+        layout.operator("object.set_customdata", text='col = true, vis = false').value = 'col = true|vis = false'
         layout.separator() 
         layout.label(text="Dynamic Type:")
         layout.operator("object.set_customdata", text='trafficcone').value = 'dyn = "data/property/object/trafficcone"'
@@ -162,6 +172,8 @@ class BUGMENU_MT_set_custom_properties(bpy.types.Menu):
         layout.label(text="Vehicles:")
         layout.operator("object.set_customdata", text='IsCollisionModel = true').value = 'IsCollisionModel = true'   
         layout.separator()
+        layout.prop(bpy.context.preferences.addons["wreckfest_toolbox"].preferences, "use_customdata")
+        layout.separator()
         layout.label(text="Copy-Paste:", icon='COPYDOWN')
         layout.operator("object.copy_customdata", text="Copy")
         if(bugmenu_copypaste != ''):
@@ -183,8 +195,7 @@ class OBJECT_OT_set_customdata(bpy.types.Operator):
     bl_label = "Set CustomData"
     bl_options = {'REGISTER', 'UNDO'}
 
-    #value = StringProperty(default="x") #Blender 2.79
-    value : StringProperty(default="x") #Blender 2.8+
+    value : StringProperty(default="x")
 
     @classmethod
     def poll(cls, context):
@@ -221,16 +232,24 @@ class OBJECT_OT_set_customdata(bpy.types.Operator):
             if(self.value=='Clear'): # Delete Custom Properties
                 # Delete CustomData properties
                 if(obj.get('CustomData') is not None): del obj['CustomData']
-                # Delete WF_ properties
-                for key in obj.keys(): 
-                    if key.strip().startswith('WF_'): del obj[key] # Delete WF_ properties
+                # Delete other WF properties
+                for key in list(obj.keys()):
+                    key = key.strip()
+                    if key.startswith('WF_') or key in properties.wf_custom_properties:
+                        del obj[key]
             else:
                 obj['CustomData'] = self.value
+
+        customdata = bpy.context.preferences.addons["wreckfest_toolbox"].preferences.use_customdata
+        if not customdata:
+            for obj in bpy.context.selected_objects:
+                BUGMENU_OT_update_customdata.update_customdata(obj)
+
         if (bpy.app.version>=(2,80)): obj.select_set(state=True) #Refresh
         return {'FINISHED'}
 
 class OBJECT_OT_copy_customdata(bpy.types.Operator):
-    """Copy Wreckfest Custom Property"""
+    """Copy Wreckfest CustomData Property"""
     bl_idname = "object.copy_customdata"
     bl_label = "Copy CustomData"
 
@@ -339,7 +358,7 @@ class BUGMENU_OT_repair_customdata(bpy.types.Operator):
 
         # Repair CustomData
         for obj in bpy.context.scene.objects: #
-            for key in obj.keys():
+            for key in list(obj.keys()):
                 print(key)
                 if key == 'MaxHandle' or key.startswith('mr displacement'): del obj[key]
                 if key in customDataConversions: 
@@ -358,42 +377,49 @@ class BUGMENU_OT_repair_customdata(bpy.types.Operator):
         return {'FINISHED'}
 
 class BUGMENU_OT_update_customdata(bpy.types.Operator):
-    """Update Custom Properties to the new WF_ format
-\nBefore: CustomData: col = true\nAfter:    WF_col: true\n\nApplies to selected objects."""
+    """Update Custom Properties to the new format
+\nBefore: CustomData: col = true\nAfter:    col: true\n\nApplies to selected objects."""
     bl_idname = "bugmenu.update_customdata"
     bl_label = "Update Custom Properties"
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
     def poll(cls, context):
-        if len(context.selected_objects) > 0:
-            for obj in bpy.context.selected_objects:
-                for key in obj.keys():
-                    if 'CustomData' in obj:
-                        return True
+        for obj in bpy.context.selected_objects:
+            if 'CustomData' in obj:
+                    return True
+            for key in obj.keys():
+                if key.startswith("WF_"):
+                    return True
         return False
 
+    @staticmethod
+    def update_customdata(obj):
+        if 'CustomData' in obj:
+            customData = obj['CustomData']
+            del obj['CustomData'] # Delete old CustomData
+
+            lines = re.split('\r\n|\n|\r|\\|', customData) # \r\n, \n, \r, |
+            for line in lines:
+                key,value = line.split('=',1)
+                key,value = key.strip(), value.strip().strip('"')
+                if key != '' and value != '':
+                    if value in ['1', 'true']: # Boolean for checkbox
+                        value = True
+                    elif value in ['0', 'false']:
+                        value = False
+                    obj[str(key)] = value
+
+        for key in list(obj.keys()): # Remove WF_ prefix from property names
+            if key.startswith("WF_"):
+                obj[key[3:]] = obj[key]
+                del obj[key]
+
     def execute(self, context):
-        for obj in bpy.context.selected_objects: #
-            for key in obj.keys():
-                print(key)
+        for obj in bpy.context.selected_objects:
+            self.update_customdata(obj)
 
-                if 'CustomData' in obj:
-                    customData = obj['CustomData']
-                    del obj[key] # Delete old CustomData
-
-                    lines = re.split('\r\n|\n|\r|\|', customData) # \r\n, \n, \r, |
-                    for line in lines:
-                        key,value = line.split('=',1)
-                        key,value = key.strip(), value.strip()
-                        if key != '' and value != '':
-                            if value in ['1', 'true']: # Boolean for checkbox
-                                value = True
-                            elif value in ['0', 'false']:
-                                value = False
-                            obj['WF_'+str(key)] = value
-
-        if (bpy.app.version>=(2,80)): obj.select_set(state=True) #Refresh view
+        if (bpy.app.version>=(2,80)): obj.select_set(state=True) # Refresh view
         return {'FINISHED'}
 
 class BUGMENU_OT_airoutes_from_curve(bpy.types.Operator):

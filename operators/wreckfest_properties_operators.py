@@ -117,14 +117,14 @@ class WFTB_OT_toggle_wreckfest_custom_data(bpy.types.Operator):
     def toggle_property(self, obj, enum_property):
         prop_name = self.wf_props.bl_rna.properties.get(enum_property[0]).name
         # If Unset
-        if enum_property[1] == 1 and (("WF_" + prop_name) in obj.keys()):
-            del obj["WF_" + prop_name]
+        if enum_property[1] == 1 and ((prop_name) in obj.keys()):
+            del obj[prop_name]
         # else if True
         elif enum_property[1] == 2:
-            obj["WF_" + prop_name] = True
+            obj[prop_name] = True
         # else if False
         elif enum_property[1] == 3:
-            obj["WF_" + prop_name] = False
+            obj[prop_name] = False
 
     def reset_properties(self):
         items = self.wf_props.items()
