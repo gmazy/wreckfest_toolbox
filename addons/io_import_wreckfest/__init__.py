@@ -12,7 +12,7 @@
 bl_info = {  
     "name": "Import Bugbear SCNE format (.scne/.vhcl/.vhcm)",  
     "author": "Mazay, Cartoons",  
-    "version": (1, 0, 6),  
+    "version": (1, 0, 7),  
     "blender": (2, 80, 0),  
     "location": "File > Import",  
     "description": "Imports Wreckfest SCNE, VHCL and VHCM files",  
@@ -1399,13 +1399,14 @@ def make_models(get,filepath,short_pth,imp_anim,imp_mat,imp_tga,debug,imp_shpe=F
 
         # setting collisions / dynamics
         if(DynamicTypeString != "static"):
-            ob['CustomData'] = 'dyn = "'+DynamicTypeString+'"'
+            ob['dyn'] = DynamicTypeString
         elif(numShapes > 0 and numBaseMesh == 0):
-            ob['CustomData'] = 'vis = false | col = true' 
+            ob['vis'] = False
+            ob['col'] = True
         elif(numShapes > 0):
-            ob['CustomData'] = 'col = true'
+            ob['col'] = True
         elif(numBaseMesh == 0):
-            ob['CustomData'] = 'vis = false'
+            ob['vis'] = False
         
     wm.progress_end()
  
@@ -1854,10 +1855,10 @@ def make_airoutes(get,debug=False):
         lastLeftBorderVert = verts[-2]
         if(route==0): # First route = main route
             if(firstRightBorderVert[1] > lastLeftBorderVert[1]): # Comparing Y (In Bagedit Z) value of route verts
-                ai_route_ob['CustomData'] = 'otherway = true'
+                ai_route_ob['otherway'] = True
         else: # Alt Route
             if(startIdMainrt > endIdMainrt):
-                ai_route_ob['CustomData'] = 'crossstart = true'
+                ai_route_ob['crossstart'] = True
 
 def make_startpoints(get):
     '''STARTPOINTS import'''
@@ -1930,7 +1931,7 @@ def make_volumes(get):
         o = create_cube_ob(name, size=1.0, collection="Trigger Volumes", matrix=mx) # Apply mx matrix to cube
         o.matrix_world = matrix # set transformation
 
-        if(vol!=''): o['CustomData'] = 'vol = "'+vol+'"'
+        if(vol!=''): o['vol'] = vol
 
 def make_prefabs(get):
     '''PREFABS import'''
@@ -1991,9 +1992,9 @@ def make_vhcl_spheres(get):
         o.scale = (radius,radius,radius)
         bpy.context.view_layer.objects.active = o
         o.select_set(True)
-        o['CustomData'] = 'IsCollisionModel = true'
+        o['IsCollisionModel'] = True
 
-def make_minmax_boxes(get, collection, customdata):
+def make_minmax_boxes(get, collection):
     '''Read 6 coordinates and import as cube'''
     get.i() # version
     for x in range(get.i()):
@@ -2007,11 +2008,11 @@ def make_minmax_boxes(get, collection, customdata):
         o.location.x = (maxx+minx)/2 # average = middle point = coordinate
         o.location.y = (maxy+miny)/2
         o.location.z = (maxz+minz)/2
-        if(customdata!=''): o['CustomData'] = customdata
+        o['IsCollisionModel'] = True
 
 def make_vhcl_proxies(get):
     '''VEHICLE PROXIES import'''
-    make_minmax_boxes(get, collection='Proxies', customdata='IsCollisionModel = true')
+    make_minmax_boxes(get, collection='Proxies')
 
 
 
@@ -2092,9 +2093,9 @@ def make_vhcl_deform(get):
 def make_vhcl_boxes(get):
     '''VEHICLE/VHCM import'''
     get.skipToHeader('vbox') # Top Box
-    make_minmax_boxes(get, collection='Vhcm', customdata='IsCollisionModel = true')
+    make_minmax_boxes(get, collection='Vhcm')
     get.skipToHeader('vbox') # Bottom Box
-    make_minmax_boxes(get, collection='Vhcm', customdata='IsCollisionModel = true')
+    make_minmax_boxes(get, collection='Vhcm')
 
 def create_fallback_model(filepath):
     '''Fallback cube for encrypted files'''
