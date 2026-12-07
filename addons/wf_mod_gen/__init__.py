@@ -8,7 +8,7 @@
 bl_info = {  
     "name": "Wreckfest Mod Generator",  
     "author": "Mazay",  
-    "version": (0, 7),  
+    "version": (0, 8),  
     "blender": (2, 80, 0),  
     "location": "File > New > Wreckfest",  
     "description": "",  
@@ -222,10 +222,10 @@ class WF_MODGEN_OT_create(bpy.types.Operator):
         l.separator(factor=3)
 
         # Warning
-        if bpy.app.version < (3,1) and 'Derby' in self.template:
+        if bpy.app.version < (3,6):
             row=l.row()
             row.alert=True
-            row.label(text='Warning: Template requires Blender version 3.1 or greater')
+            row.label(text='Warning: Template requires Blender version 3.6 or greater')
             l.separator(factor=3)
 
     def execute(self, context):

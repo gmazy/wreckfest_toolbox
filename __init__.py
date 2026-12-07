@@ -1,7 +1,7 @@
 bl_info = {
     "name": "Wreckfest Toolbox Mz",
     "author": "Mazay",
-    "version": (1, 1, 9),
+    "version": (1, 2, 0),
     "blender": (2, 80, 0),
     "location": "Tool Bar",
     "description": "A toolbox that help creating mods for the game Wreckfest",
